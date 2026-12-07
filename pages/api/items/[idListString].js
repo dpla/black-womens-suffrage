@@ -1,6 +1,7 @@
 import { pipeline } from "stream/promises";
 import { Readable } from "stream";
 import { DPLA_ITEM_ID_REGEX } from "constants/items";
+import { cancelBodies, isNetworkError, markUpstreamUnavailable, safeJson } from "lib/safeFetch";
 
 export default async function handler(req, res) {
     if (req.method !== "GET") {
@@ -40,8 +41,13 @@ export default async function handler(req, res) {
         });
         if (fetchRes.ok) {
             if (single === "1") {
-                const data = await fetchRes.json();
-                const doc = data?.docs?.[0];
+                const data = await safeJson(fetchRes);
+                if (!Array.isArray(data?.docs)) {
+                    await markUpstreamUnavailable(res, fetchRes);
+                    res.json({ error: "Upstream service unavailable." });
+                    return;
+                }
+                const doc = data.docs[0];
                 if (!doc) {
                     res.status(404).json({ error: "Not found." });
                     return;
@@ -56,8 +62,11 @@ export default async function handler(req, res) {
                 res.status(200);
                 await pipeline(Readable.fromWeb(fetchRes.body), res);
             }
+        } else if (fetchRes.status >= 500) {
+            await markUpstreamUnavailable(res, fetchRes);
+            res.json({ error: "Upstream service unavailable." });
         } else {
-            fetchRes.body?.cancel?.().catch(() => {});
+            await cancelBodies(fetchRes);
             if (fetchRes.status === 404) {
                 res.status(404).json({ error: "Not found." });
             } else {
@@ -65,12 +74,14 @@ export default async function handler(req, res) {
             }
         }
     } catch (err) {
-        if (err?.name === "AbortError") {
-            res.status(504).json({ error: "Upstream timeout." });
-            return;
-        }
         console.error("Error proxying request to DPLA API.", err);
-        res.status(502).json({ error: "Upstream service error." });
+        if (res.headersSent) return;
+        if (isNetworkError(err)) {
+            await markUpstreamUnavailable(res, null);
+            res.json({ error: "Upstream service unavailable." });
+        } else {
+            res.status(502).json({ error: "Upstream service error." });
+        }
     } finally {
         clearTimeout(timeout);
     }

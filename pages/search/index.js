@@ -19,6 +19,13 @@ import {
     isDateRangeReversed,
     splitAndURIEncodeFacet,
 } from "lib";
+import {
+    safeFetch,
+    isUpstreamUnavailable,
+    markUpstreamUnavailable,
+    cancelBodies,
+    safeJson,
+} from "lib/safeFetch";
 
 import {
     possibleFacets,
@@ -37,7 +44,7 @@ const apiVersion = process.env.API_VERSION || "v2";
 // The API rejects longer queries.
 const MAX_QUERY_LENGTH = 200;
 
-const Search = ({ results, numberOfActiveFacets, pageCount, currentPage, pageSize, query, errorState }) => {
+const Search = ({ results, numberOfActiveFacets, pageCount, currentPage, pageSize, query, errorState, retryAfter }) => {
     const router = useRouter();
     const [showSidebar, setShowSidebar] = useState(false);
 
@@ -76,7 +83,7 @@ const Search = ({ results, numberOfActiveFacets, pageCount, currentPage, pageSiz
                 route={router}
                 facets={results.facets}
             />}
-            {errorState && <SearchError />}
+            {errorState && <SearchError retryAfter={retryAfter} />}
             {!errorState && currentPage <= MAX_PAGE_SIZE &&
             <MainContent
                 hideSidebar={!showSidebar}
@@ -221,32 +228,27 @@ export async function getServerSideProps(context) {
         facetsParam +
         tagsParam;
 
-    let json;
-    try {
-        const res = await fetch(url, {
-            headers: { "DPLA-INTERNAL-ACCESS": process.env.DPLA_INTERNAL_ACCESS }
-        });
-        if (!res.ok) {
-            console.error(`[Search] API request failed: ${res.status} ${res.statusText}`);
-            // Real upstream outage (rate-limited or server error): surface a
-            // retryable 503 error page so it's visible but honestly labeled.
-            if (res.status === 429 || res.status >= 500) {
-                context.res.statusCode = 503;
-                context.res.setHeader("Retry-After", "10");
-                return { props: { ...emptySearchProps, errorState: true } };
-            }
-            // Client 4xx (usually a 400 from a faceted filter exceeding the API's
-            // 200-char limit): a bad request, not a server failure — render 404,
-            // not 5xx. The old 502 mapping caused sustained false 5xx alarms (#149).
-            return { notFound: true };
-        }
-        json = await res.json();
-    } catch (error) {
-        const safeMsg = (error.message || String(error)).replace(/api_key=[^&\s]*/g, "api_key=[redacted]");
-        console.error("[Search] Unexpected error:", safeMsg);
-        context.res.statusCode = 503;
-        context.res.setHeader("Retry-After", "10");
-        return { props: { ...emptySearchProps, errorState: true } };
+    const res = await safeFetch(url, {
+        headers: { "DPLA-INTERNAL-ACCESS": process.env.DPLA_INTERNAL_ACCESS }
+    });
+    // Real upstream outage (rate-limited or server error): surface a
+    // retryable 503 error page so it's visible but honestly labeled.
+    if (isUpstreamUnavailable(res) || res.status === 429) {
+        const retryAfter = await markUpstreamUnavailable(context.res, res);
+        return { props: { ...emptySearchProps, errorState: true, retryAfter } };
+    }
+    if (!res.ok) {
+        console.error(`[Search] API request failed: ${res.status} ${res.statusText}`);
+        await cancelBodies(res);
+        // Client 4xx (usually a 400 from a faceted filter exceeding the API's
+        // 200-char limit): a bad request, not a server failure — render 404,
+        // not 5xx. The old 502 mapping caused sustained false 5xx alarms (#149).
+        return { notFound: true };
+    }
+    const json = await safeJson(res);
+    if (!json) {
+        const retryAfter = await markUpstreamUnavailable(context.res, res);
+        return { props: { ...emptySearchProps, errorState: true, retryAfter } };
     }
 
     const docs = json.docs ? json.docs.map(result => {

@@ -2,9 +2,10 @@ import React from "react";
 import Link from "next/link";
 import Button from "components/shared/Button";
 import PageBanner from "shared/PageBanner";
+import AutoRetryNotice from "components/shared/AutoRetryNotice";
 import css from "./SearchError.module.scss";
 
-function SearchError() {
+function SearchError({ retryAfter }) {
   return (
     <>
       <PageBanner
@@ -16,6 +17,7 @@ function SearchError() {
         We&rsquo;re having trouble connecting to our search service &mdash; this
         is on our end, not yours.
       </p>
+      {retryAfter != null && <AutoRetryNotice retryAfter={retryAfter} />}
       <br />
       <Button type="primary" size="large" fitContent onClick={() => window.location.reload()}>
         Try again
