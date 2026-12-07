@@ -4,7 +4,9 @@ import Link from "next/link";
 import ListImage from "./ListImage";
 
 import {
-  googleAnalytics,
+  buildGaEvent,
+  GA_EVENTS,
+  clickThroughLinkProps,
   joinIfArray,
   truncateString
 } from "lib";
@@ -24,17 +26,14 @@ const ItemDescription = ({ description }) => (
   </div>
 );
 
-function getOnClickForExternalLink(item) {
-  return () => {
-    googleAnalytics.logEvent({
-      contributor: joinIfArray(item.dataProvider, ","),
-      type: "Click Through",
-      partner: item.provider,
-      itemId: item.id,
-      title: joinIfArray(item.title, ",")
-    });
-  };
-}
+const clickThroughEvent = (item) =>
+  buildGaEvent(GA_EVENTS.CLICK_THROUGH, {
+    itemId: item.id,
+    title: item.title,
+    partner: item.provider,
+    contributor: item.dataProvider,
+    collection: item.collection
+  });
 
 const ListView = ({ items, route, viewMode }) => (
   <div>
@@ -82,9 +81,7 @@ const ListView = ({ items, route, viewMode }) => (
             <ItemDescription description={item.description} />
             <a
               href={item.sourceUrl}
-              target="_blank"
-              rel="noopener"
-              onClick={getOnClickForExternalLink(item)}
+              {...clickThroughLinkProps(clickThroughEvent(item))}
               className={`hover-underline clickThrough external ${css.itemSource}`}
             >
               {item.type === "image"

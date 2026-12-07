@@ -5,6 +5,7 @@ on:
 
 env:
   ECR_REPOSITORY: "dpla-bws"
+  GA_TRACKING_ID: "G-07GYLHQQ54"
 
 permissions:
   contents: read
@@ -54,6 +55,7 @@ jobs:
           docker build \
           --platform linux/amd64 \
           --secret id=sentry_auth,env=SENTRY_AUTH_TOKEN \
+          --build-arg GA_TRACKING_ID=${{ env.GA_TRACKING_ID }} \
           -t $ECR_REGISTRY/$ECR_REPOSITORY:latest \
           -t $ECR_REGISTRY/$ECR_REPOSITORY:$BRANCH_NAME \
           -t $ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG \
