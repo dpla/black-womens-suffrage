@@ -4,6 +4,7 @@ import React from "react";
 import BWSHead from "components/BWSHead";
 import MainLayout from "components/MainLayout";
 import BreadcrumbsModule from "components/ItemComponents/BreadcrumbsModule";
+import SearchResultsNav from "components/ItemComponents/SearchResultsNav";
 import BreadcrumbJsonLd from "components/shared/BreadcrumbJsonLd";
 import Content from "components/ItemComponents/Content";
 import MaintainerBanner from "components/shared/MaintainerBanner";
@@ -51,6 +52,7 @@ const ItemDetail = ({url, item, pageDescription, errorState, retryAfter}) => {
         pageImage={item.thumbnailUrl}
         canonicalUrl={url}
       />
+      <SearchResultsNav />
       <BreadcrumbsModule
         breadcrumbs={[
           { title: "All items", url: { pathname: "/search" } },

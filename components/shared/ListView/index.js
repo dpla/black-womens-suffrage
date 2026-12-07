@@ -35,7 +35,7 @@ const clickThroughEvent = (item) =>
     collection: item.collection
   });
 
-const ListView = ({ items, route, viewMode }) => (
+const ListView = ({ items, route, viewMode, onItemClick }) => (
   <div>
     <ul className={`${css.listView} ${viewMode === "grid" ? css.grid : ""}`}>
       {items.map((item, index) => (
@@ -46,12 +46,18 @@ const ListView = ({ items, route, viewMode }) => (
             type={item.type}
             url={item.thumbnailUrl}
             useDefaultImage={item.useDefaultImage}
+            onItemClick={onItemClick}
           />
           <div className={css.itemInfo}>
             <h2 className={`hover-underline ${css.itemTitle}`}>
               {/* see issue #869 for details on this hack */}
               {item.id !== "http://dp.la/api/items/#sourceResource" &&
-                <Link href={item.linkHref} className="internalItemLink">
+                <Link
+                  href={item.linkHref}
+                  className="internalItemLink"
+                  onClick={onItemClick}
+                  onAuxClick={onItemClick}
+                >
                   {route.pathname.indexOf("/search") === 0 && item.title
                     ? truncateString(item.title, 150)
                     : item.title ? item.title : UNTITLED_TEXT}

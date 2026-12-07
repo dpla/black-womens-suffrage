@@ -1,0 +1,63 @@
+@import "stylesheets/variables";
+
+// Sits directly above the breadcrumbs bar, which draws the line between them.
+.wrapper {
+  width: 100%;
+  padding: 0.5rem;
+  border-top: 1px solid #DDD;
+
+  @media ($sm-viewport) {
+    padding: 0.75rem 0;
+  }
+}
+
+.searchNav {
+  display: flex;
+  flex-direction: column;
+  align-items: baseline;
+  gap: 0.4rem;
+  padding: 0 2rem;
+  font-family: Inter;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0.31px;
+  line-height: 28px;
+
+  @media ($sm-viewport) {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0;
+  }
+}
+
+.backLink,
+.prevLink,
+.nextLink {
+  color: $linkColor;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  text-decoration: none;
+
+  &:hover,
+  &:focus-visible {
+    text-decoration: underline;
+  }
+}
+
+.prevNext {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.backArrow,
+.prevArrow {
+  flex-shrink: 0;
+  transform: rotate(180deg);
+}
+
+.nextArrow {
+  flex-shrink: 0;
+}
