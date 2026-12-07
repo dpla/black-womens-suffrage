@@ -3,7 +3,7 @@ import Link from "next/link";
 
 import { isValidFacetQuery } from "lib";
 
-const FacetLink = ({ facet, value, facetLabel }) => {
+const FacetLink = ({ facet, value, facetLabel, extraQuery }) => {
   const facetQuery = `"${value}"`;
 
   // The API rejects a search whose filter is out of bounds.
@@ -13,7 +13,7 @@ const FacetLink = ({ facet, value, facetLabel }) => {
 
   return (
     <Link
-      href={{ pathname: "/search", query: { [facet]: facetQuery } }}
+      href={{ pathname: "/search", query: { [facet]: facetQuery, ...extraQuery } }}
       className="link"
       title={`Find more items with ${facetLabel || facet} "${value}"`}
     >

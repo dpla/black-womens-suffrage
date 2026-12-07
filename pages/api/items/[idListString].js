@@ -3,6 +3,12 @@ import { Readable } from "stream";
 import { DPLA_ITEM_ID_REGEX } from "constants/items";
 import { cancelBodies, isNetworkError, markUpstreamUnavailable, safeJson } from "lib/safeFetch";
 
+function getErrorMessage(err) {
+    if (err instanceof Error) return err.message;
+    if (typeof err === "string") return err;
+    return "Unknown error";
+}
+
 export default async function handler(req, res) {
     if (req.method !== "GET") {
         res.setHeader("Allow", "GET");
@@ -24,6 +30,12 @@ export default async function handler(req, res) {
 
     if (validIds.length > 50) {
         res.status(400).json({ error: "Too many IDs requested. Maximum is 50." });
+        return;
+    }
+
+    if (!process.env.API_URL || !process.env.API_KEY) {
+        console.error("API configuration missing: API_URL or API_KEY not set");
+        res.status(500).json({ error: "Server configuration error." });
         return;
     }
 
@@ -60,21 +72,31 @@ export default async function handler(req, res) {
                 res.setHeader("Cache-Control", "public, max-age=86400");
                 res.setHeader("Content-Type", contentType);
                 res.status(200);
-                await pipeline(Readable.fromWeb(fetchRes.body), res);
+                try {
+                    await pipeline(Readable.fromWeb(fetchRes.body), res);
+                } catch (err) {
+                    console.error("Error streaming upstream response.", { message: getErrorMessage(err) });
+                    if (!res.headersSent) {
+                        res.removeHeader("Cache-Control");
+                        res.status(502).json({ error: "Upstream service error." });
+                    }
+                }
             }
-        } else if (fetchRes.status >= 500) {
+        } else if (fetchRes.status === 404) {
+            await cancelBodies(fetchRes);
+            res.status(404).json({ error: "Not found." });
+        } else if (fetchRes.status >= 500 || fetchRes.status === 429) {
             await markUpstreamUnavailable(res, fetchRes);
             res.json({ error: "Upstream service unavailable." });
+        } else if (fetchRes.status === 400) {
+            await cancelBodies(fetchRes);
+            res.status(400).json({ error: "Bad request." });
         } else {
             await cancelBodies(fetchRes);
-            if (fetchRes.status === 404) {
-                res.status(404).json({ error: "Not found." });
-            } else {
-                res.status(fetchRes.status).json({ error: "Upstream service error." });
-            }
+            res.status(502).json({ error: "Upstream service error." });
         }
     } catch (err) {
-        console.error("Error proxying request to DPLA API.", err);
+        console.error("Error proxying request to DPLA API.", { message: getErrorMessage(err) });
         if (res.headersSent) return;
         if (isNetworkError(err)) {
             await markUpstreamUnavailable(res, null);

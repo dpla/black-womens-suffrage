@@ -129,11 +129,21 @@ export async function getServerSideProps(context) {
       (Array.isArray(doc.sourceResource.language)
     ? doc.sourceResource.language.map(lang => {
         return lang?.name;
-      })
+      }).filter(Boolean)
     : doc.sourceResource.language) || "";
   const { originalRecord, ...strippedDoc } = doc;
+
   const descriptionText = joinIfArray(doc.sourceResource.description, " ");
-  const pageDescription = truncateString(descriptionText, 155) || null;
+  const typeText = doc.sourceResource.type
+    ? `, a ${joinIfArray(doc.sourceResource.type, ", ")}`
+    : "";
+  const providerText = doc.provider?.name ? ` from ${doc.provider.name}` : "";
+  const pageDescription = descriptionText
+    ? truncateString(descriptionText, 155)
+    : truncateString(
+        `${joinIfArray(doc.sourceResource.title, ", ")}${typeText}${providerText}`,
+        155
+      );
   return { props : {
     url,
     pageDescription,

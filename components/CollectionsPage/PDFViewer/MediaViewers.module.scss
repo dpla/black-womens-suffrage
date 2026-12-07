@@ -14,10 +14,6 @@
     padding-right: 0.15rem !important;
     width: 35px;
   }
-
-  &:focus, & canvas:focus, & div:focus {
-    outline: 0.25rem solid $outlineColor;
-  }
 }
 
 .noscriptContainer {
