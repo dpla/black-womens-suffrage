@@ -134,8 +134,9 @@ export async function getServerSideProps(context) {
     if (!isBalanced(rawQ)) {
         rawQ = rawQ.replace(/['"\[\](){}]/g, "");
     }
-    rawQ = rawQ.replace(/[\/:]/g, "");
-    const normalizedQ = rawQ.trim().substring(0, MAX_QUERY_LENGTH) || null;
+    rawQ = rawQ.replace(/[\/:]/g, "").trim().substring(0, MAX_QUERY_LENGTH);
+    rawQ = rawQ.replace(/[\uD800-\uDBFF]$/, "").replace(/\\+$/, "");
+    const normalizedQ = rawQ || null;
     const sort_order = query.sort_order || "";
 
     const q = normalizedQ
