@@ -4,7 +4,9 @@ import Link from "next/link";
 import ListImage from "./ListImage";
 
 import {
-  googleAnalytics,
+  buildGaEvent,
+  GA_EVENTS,
+  clickThroughLinkProps,
   joinIfArray,
   truncateString
 } from "lib";
@@ -24,19 +26,16 @@ const ItemDescription = ({ description }) => (
   </div>
 );
 
-function getOnClickForExternalLink(item) {
-  return () => {
-    googleAnalytics.logEvent({
-      contributor: joinIfArray(item.dataProvider, ","),
-      type: "Click Through",
-      partner: item.provider,
-      itemId: item.id,
-      title: joinIfArray(item.title, ",")
-    });
-  };
-}
+const clickThroughEvent = (item) =>
+  buildGaEvent(GA_EVENTS.CLICK_THROUGH, {
+    itemId: item.id,
+    title: item.title,
+    partner: item.provider,
+    contributor: item.dataProvider,
+    collection: item.collection
+  });
 
-const ListView = ({ items, route, viewMode }) => (
+const ListView = ({ items, route, viewMode, onItemClick }) => (
   <div>
     <ul className={`${css.listView} ${viewMode === "grid" ? css.grid : ""}`}>
       {items.map((item, index) => (
@@ -47,12 +46,18 @@ const ListView = ({ items, route, viewMode }) => (
             type={item.type}
             url={item.thumbnailUrl}
             useDefaultImage={item.useDefaultImage}
+            onItemClick={onItemClick}
           />
           <div className={css.itemInfo}>
             <h2 className={`hover-underline ${css.itemTitle}`}>
               {/* see issue #869 for details on this hack */}
               {item.id !== "http://dp.la/api/items/#sourceResource" &&
-                <Link href={item.linkHref} className="internalItemLink">
+                <Link
+                  href={item.linkHref}
+                  className="internalItemLink"
+                  onClick={onItemClick}
+                  onAuxClick={onItemClick}
+                >
                   {route.pathname.indexOf("/search") === 0 && item.title
                     ? truncateString(item.title, 150)
                     : item.title ? item.title : UNTITLED_TEXT}
@@ -82,9 +87,7 @@ const ListView = ({ items, route, viewMode }) => (
             <ItemDescription description={item.description} />
             <a
               href={item.sourceUrl}
-              target="_blank"
-              rel="noopener"
-              onClick={getOnClickForExternalLink(item)}
+              {...clickThroughLinkProps(clickThroughEvent(item))}
               className={`hover-underline clickThrough external ${css.itemSource}`}
             >
               {item.type === "image"
@@ -95,7 +98,7 @@ const ListView = ({ items, route, viewMode }) => (
             </a>
             {item.dataProvider &&
               <span className={`${css.itemProvider}`}>
-                &nbsp; in {item.dataProvider.name}
+                &nbsp; in {item.dataProvider}
               </span>}
           </div>
         </li>

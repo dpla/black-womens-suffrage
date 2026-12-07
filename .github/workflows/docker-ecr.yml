@@ -5,6 +5,7 @@ on:
 
 env:
   ECR_REPOSITORY: "dpla-bws"
+  GA_TRACKING_ID: "G-07GYLHQQ54"
 
 permissions:
   contents: read
@@ -15,11 +16,13 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v3
+        uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6
+        with:
+          persist-credentials: false
 
       - name: Set AWS credentials
         if: ${{ !env.ACT }}
-        uses: aws-actions/configure-aws-credentials@v2
+        uses: aws-actions/configure-aws-credentials@e7f100cf4c008499ea8adda475de1042d6975c7b # v6.2.0
         with:
           aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
           aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
@@ -28,7 +31,7 @@ jobs:
       - name: Login to Amazon ECR
         if: ${{ !env.ACT }}
         id: login-ecr
-        uses: aws-actions/amazon-ecr-login@v1
+        uses: aws-actions/amazon-ecr-login@fa648b43de3d4d023bcb3f89ed6940096949c419 # v2.1.5
 
         # Get branch names for ECR tagging
       - name: Get branch name (merge)
@@ -54,6 +57,7 @@ jobs:
           docker build \
           --platform linux/amd64 \
           --secret id=sentry_auth,env=SENTRY_AUTH_TOKEN \
+          --build-arg GA_TRACKING_ID=${{ env.GA_TRACKING_ID }} \
           -t $ECR_REGISTRY/$ECR_REPOSITORY:latest \
           -t $ECR_REGISTRY/$ECR_REPOSITORY:$BRANCH_NAME \
           -t $ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG \

@@ -9,6 +9,9 @@ import css from "./Content.module.scss";
 
 const OtherMetadata = ({ item }) => {
   const rights = item.edmRights ? readMyRights(item.edmRights) : null;
+  const partnerQuery = item.partner
+    ? { partner: `"${item.partner}"` }
+    : undefined;
   return (
     <div className={css.otherMetadata}>
       <dl className={css.contentDL}>
@@ -23,11 +26,16 @@ const OtherMetadata = ({ item }) => {
               facet="provider"
               value={item.contributor}
               facetLabel="contributing institution"
+              extraQuery={partnerQuery}
             />
           </ItemTermValuePair>}
         {item.intermediateProvider &&
           <ItemTermValuePair heading="Supporting Institution">
-            <FacetLink facet="provider" value={item.intermediateProvider} />
+            <FacetLink
+              facet="provider"
+              value={item.intermediateProvider}
+              extraQuery={partnerQuery}
+            />
           </ItemTermValuePair>}
 
         {item.subject?.some(subj => subj?.name) &&
@@ -92,11 +100,11 @@ const OtherMetadata = ({ item }) => {
 
         {item.rights &&
           <ItemTermValuePair heading="Rights">
-            <div
-              dangerouslySetInnerHTML={{
-                __html: joinIfArray(item.rights, "<br />")
-              }}
-            />
+            {!Array.isArray(item.rights)
+              ? <div>{item.rights}</div>
+              : item.rights.map((right, i) =>
+                  <div key={i}>{right}</div>
+                )}
           </ItemTermValuePair>}
 
         {item.publisher &&

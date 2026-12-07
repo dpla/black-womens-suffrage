@@ -12,13 +12,22 @@ import {
   DATE_FACET_ID
 } from "constants/search";
 
-import { addCommasToNumber, escapeForRegex, removeQueryParams } from "lib";
+import {
+  addCommasToNumber,
+  dateRangeStart,
+  dateRangeEnd,
+  escapeForRegex,
+  isDateRangeReversed,
+  isValidFacetQuery,
+  removeQueryParams
+} from "lib";
 
 import css from "./Sidebar.module.scss";
 
-const FacetLink = ({ route, queryKey, termObject, disabled }) =>
-  disabled
-    ? <span className={[css.facet].join(" ")}>
+const FacetLink = ({ route, queryKey, termObject, disabled }) => {
+  if (disabled) {
+    return (
+      <span className={[css.facet].join(" ")}>
         <span className={[css.facetName, css.activeFacetName].join(" ")}>
           {`${termObject.term} `}
         </span>
@@ -26,40 +35,78 @@ const FacetLink = ({ route, queryKey, termObject, disabled }) =>
           {addCommasToNumber(termObject.count)}
         </span>
       </span>
-    : <Link
-        href={{
-          pathname: route.pathname,
-          query: Object.assign({}, route.query, {
-            // some facet names have spaces, and we need to wrap them in " "
-            [queryKey]: route.query[queryKey]
-              ? [`${route.query[queryKey]}`, `"${[termObject.term]}"`].join("|")
-              : `"${termObject.term}"`,
-            page: 1
-          })
-        }}
-        className={css.facet}
-      >
+    );
+  }
+
+  // some facet names have spaces, and we need to wrap them in " "
+  const facetQuery = route.query[queryKey]
+    ? [`${route.query[queryKey]}`, `"${[termObject.term]}"`].join("|")
+    : `"${termObject.term}"`;
+
+  // A term the API would reject as a filter is shown without a link.
+  if (!isValidFacetQuery(facetQuery)) {
+    return (
+      <span className={css.facet}>
         <span className={css.facetName}>
           {`${termObject.term} `}
         </span>
         <span className={css.facetCount}>
           {addCommasToNumber(termObject.count)}
         </span>
-      </Link>;
+      </span>
+    );
+  }
+
+  return (
+    <Link
+      href={{
+        pathname: route.pathname,
+        query: Object.assign({}, route.query, {
+          [queryKey]: facetQuery,
+          page: 1
+        })
+      }}
+      className={css.facet}
+    >
+      <span className={css.facetName}>
+        {`${termObject.term} `}
+      </span>
+      <span className={css.facetCount}>
+        {addCommasToNumber(termObject.count)}
+      </span>
+    </Link>
+  );
+};
+
+const DATE_FORMATS = "YYYY, YYYY-MM or YYYY-MM-DD";
+
+// Error message for each date input (or null when valid)
+function getDateErrors(after, before) {
+  const errors = { afterError: null, beforeError: null };
+  if (after !== "" && !dateRangeStart(after)) {
+    errors.afterError = `Enter a valid "From" date: ${DATE_FORMATS}.`;
+  }
+  if (before !== "" && !dateRangeEnd(before)) {
+    errors.beforeError = `Enter a valid "To" date: ${DATE_FORMATS}.`;
+  }
+  if (isDateRangeReversed(after, before)) {
+    errors.beforeError = 'Enter a "To" date on or after the "From" date.';
+  }
+  return errors;
+}
 
 class DateFacet extends React.Component {
-  // Was componentWillMount.
-  state = {
-    after: this.props.after || "",
-    before: this.props.before || ""
-  };
+  constructor(props) {
+    super(props);
+    const after = this.props.after || "";
+    const before = this.props.before || "";
+    this.state = { after, before, ...getDateErrors(after, before) };
+    this.afterInput = React.createRef();
+    this.beforeInput = React.createRef();
+  }
 
-  // Deliberately a behaviour change, and the correct one: the old
-  // componentWillReceiveProps compared incoming props against local *state*, so
-  // a parent re-render could overwrite what the user was mid-way through
-  // typing. This triggers on a real props change instead. Returning null when
-  // the values already match preserves the no-op bail-out the old comparison
-  // got by accident -- without it, submitting a date re-renders twice.
+  // Returning null when the values already match keeps a submitted date from
+  // re-rendering twice.
   componentDidUpdate(prevProps) {
     if (
       prevProps.after === this.props.after &&
@@ -73,41 +120,28 @@ class DateFacet extends React.Component {
       state =>
         state.after === after && state.before === before
           ? null
-          : { after, before }
+          : { after, before, ...getDateErrors(after, before) }
     );
   }
 
-  cleanText(target, compare) {
-    let year = target.value;
-    if (isNaN(target.value)) {
-      year = compare;
-      target.value = year;
-    }
-    return year;
+  // Clear a shown error once the text is fixed; new errors wait for blur
+  handleText(name, value) {
+    this.setState(prevState => {
+      const dates = { after: prevState.after, before: prevState.before };
+      dates[name] = value.trim();
+      const errors = getDateErrors(dates.after, dates.before);
+      return {
+        ...dates,
+        afterError: prevState.afterError && errors.afterError,
+        beforeError: prevState.beforeError && errors.beforeError
+      };
+    });
   }
 
-  handleAfterText = event => {
-    let year = this.cleanText(event.target, this.state.after);
-    this.setState({ after: year });
-  };
-
-  validateAfter = event => {
-    let year = this.cleanText(event.target, this.state.after);
-    if (year !== "" && this.state.before !== "" && year > this.state.before) {
-      this.setState(prevState => ({ after: prevState.before }));
-    }
-  };
-
-  handleBeforeText = event => {
-    let year = this.cleanText(event.target, this.state.before);
-    this.setState({ before: year });
-  };
-
-  validateBefore = event => {
-    let year = this.cleanText(event.target, this.state.before);
-    if (year !== "" && this.state.after !== "" && year < this.state.after) {
-      this.setState(prevState => ({ before: prevState.after }));
-    }
+  validate = () => {
+    this.setState(prevState =>
+      getDateErrors(prevState.after, prevState.before)
+    );
   };
 
   handleKeyDown(e) {
@@ -118,6 +152,17 @@ class DateFacet extends React.Component {
 
   handleDateSubmit(e) {
     e.preventDefault();
+    const errors = getDateErrors(this.state.after, this.state.before);
+    this.setState(errors);
+    if (errors.afterError) {
+      this.afterInput.current.focus();
+      return;
+    }
+    if (errors.beforeError) {
+      this.beforeInput.current.focus();
+      return;
+    }
+
     const dateProps = this.getDateProps();
     Router.push({
       pathname: this.props.route.pathname,
@@ -141,6 +186,7 @@ class DateFacet extends React.Component {
 
   render() {
     // NOTE: this form should maybe be wrapping the entire sidebar?
+    const { afterError, beforeError } = this.state;
     const formVals = Object.assign(
       {},
       removeQueryParams(this.props.route.query, ["after", "before", "page"]),
@@ -156,29 +202,46 @@ class DateFacet extends React.Component {
         onSubmit={e => this.handleDateSubmit(e)}
       >
         <label className={css.dateFacet} htmlFor="after-date">
+          <span>From ({DATE_FORMATS})</span>
           <input
             id="after-date"
-            type="numeric"
+            type="text"
             name="after"
             value={this.state.after}
-            onChange={e => this.handleAfterText(e)}
-            onBlur={e => this.validateAfter(e)}
+            ref={this.afterInput}
+            aria-invalid={afterError ? "true" : "false"}
+            aria-describedby={afterError ? "after-date-error" : undefined}
+            onChange={e => this.handleText("after", e.target.value)}
+            onBlur={this.validate}
             onKeyDown={e => this.handleKeyDown(e)}
-            placeholder="Start Year"
           />
         </label>
         <label className={css.dateFacet} htmlFor="before-date">
+          <span>To</span>
           <input
             id="before-date"
-            type="numeric"
+            type="text"
             name="before"
             value={this.state.before}
-            onChange={e => this.handleBeforeText(e)}
-            onBlur={e => this.validateBefore(e)}
+            ref={this.beforeInput}
+            aria-invalid={beforeError ? "true" : "false"}
+            aria-describedby={beforeError ? "before-date-error" : undefined}
+            onChange={e => this.handleText("before", e.target.value)}
+            onBlur={this.validate}
             onKeyDown={e => this.handleKeyDown(e)}
-            placeholder="End Year"
           />
         </label>
+        {/* Announce new errors from one live region */}
+        <div aria-live="polite">
+          {afterError &&
+            <p id="after-date-error" className={css.dateError}>
+              {afterError}
+            </p>}
+          {beforeError &&
+            <p id="before-date-error" className={css.dateError}>
+              {beforeError}
+            </p>}
+        </div>
         {Object.entries(formVals).map(([k, v], index) => {
           return <input type="hidden" name={k} key={index} value={v} />;
         })}

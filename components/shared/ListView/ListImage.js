@@ -28,7 +28,7 @@ class ListImage extends React.Component {
   };
 
   render() {
-    const { type, url, useDefaultImage, item, title } = this.props;
+    const { type, url, useDefaultImage, item, title, onItemClick } = this.props;
     const { updateToDefaultImage } = this.state;
     const useDefaultWrapper = updateToDefaultImage || useDefaultImage;
     // One element, used by both branches below, so neither can lose onError.
@@ -54,6 +54,9 @@ class ListImage extends React.Component {
             className={`${css.listItemImageLink} internalItemLink`}
             title={title}
             aria-hidden={true}
+            tabIndex={-1}
+            onClick={onItemClick}
+            onAuxClick={onItemClick}
           >
             {thumbnail}
           </Link>}

@@ -11,9 +11,21 @@ import BWSHead from "components/BWSHead";
 import MaintainerBanner from "components/shared/MaintainerBanner";
 
 import {
+    dateRangeStart,
+    dateRangeEnd,
+    getDataProviderName,
     getItemThumbnail,
+    isBalanced,
+    isDateRangeReversed,
     splitAndURIEncodeFacet,
 } from "lib";
+import {
+    safeFetch,
+    isUpstreamUnavailable,
+    markUpstreamUnavailable,
+    cancelBodies,
+    safeJson,
+} from "lib/safeFetch";
 
 import {
     possibleFacets,
@@ -29,7 +41,10 @@ import {
 
 const apiVersion = process.env.API_VERSION || "v2";
 
-const Search = ({ results, numberOfActiveFacets, pageCount, currentPage, pageSize, query, errorState }) => {
+// The API rejects longer queries.
+const MAX_QUERY_LENGTH = 200;
+
+const Search = ({ results, numberOfActiveFacets, pageCount, currentPage, pageSize, query, errorState, retryAfter }) => {
     const router = useRouter();
     const [showSidebar, setShowSidebar] = useState(false);
 
@@ -68,7 +83,7 @@ const Search = ({ results, numberOfActiveFacets, pageCount, currentPage, pageSiz
                 route={router}
                 facets={results.facets}
             />}
-            {errorState && <SearchError />}
+            {errorState && <SearchError retryAfter={retryAfter} />}
             {!errorState && currentPage <= MAX_PAGE_SIZE &&
             <MainContent
                 hideSidebar={!showSidebar}
@@ -89,8 +104,39 @@ const Search = ({ results, numberOfActiveFacets, pageCount, currentPage, pageSiz
 
 export async function getServerSideProps(context) {
     const query = context.query;
-    const rawQ = Array.isArray(query.q) ? query.q[0] : query.q;
-    const normalizedQ = rawQ?.trim() || null;
+
+    // Redirect URLs where &amp; was used as a param separator instead of &,
+    // which leaves keys like "amp;page".
+    if (Object.keys(query).some(k => k.startsWith("amp;"))) {
+        const cleaned = {};
+        for (const [key, val] of Object.entries(query)) {
+            if (key.startsWith("amp;")) {
+                const cleanKey = key.replace(/^(amp;)+/, "");
+                if (!(cleanKey in cleaned)) cleaned[cleanKey] = val;
+            } else {
+                cleaned[key] = val; // non-amp keys win over amp-prefixed ones
+            }
+        }
+        const params = new URLSearchParams();
+        for (const [key, val] of Object.entries(cleaned)) {
+            if (Array.isArray(val)) {
+                val.forEach(v => params.append(key, v));
+            } else {
+                params.set(key, val);
+            }
+        }
+        return { redirect: { destination: `/search?${params.toString()}`, permanent: false } };
+    }
+
+    let rawQ = (Array.isArray(query.q) ? query.q[0] : query.q) || "";
+    // The API rejects unbalanced quotes and brackets, and unescaped slashes
+    // and colons.
+    if (!isBalanced(rawQ)) {
+        rawQ = rawQ.replace(/['"\[\](){}]/g, "");
+    }
+    rawQ = rawQ.replace(/[\/:]/g, "").trim().substring(0, MAX_QUERY_LENGTH);
+    rawQ = rawQ.replace(/[\uD800-\uDBFF]$/, "").replace(/\\+$/, "");
+    const normalizedQ = rawQ || null;
     const sort_order = query.sort_order || "";
 
     const q = normalizedQ
@@ -111,12 +157,18 @@ export async function getServerSideProps(context) {
             if (facet.indexOf("sourceResource.date") !== -1 && !hasDates) {
                 hasDates = true;
                 facet = facet.replace(".begin", "").replace(".end", "");
-                let dateQuery = [];
-                if (query.after && !isNaN(Number(query.after))) {
-                    dateQuery.push(`${facet}.after=${Number(query.after)}-01-01`);
+                // Ignore a range that starts after it ends
+                if (isDateRangeReversed(query.after, query.before)) {
+                    return "";
                 }
-                if (query.before && !isNaN(Number(query.before))) {
-                    dateQuery.push(`${facet}.before=${Number(query.before)}-12-31`);
+                let dateQuery = [];
+                const startDate = dateRangeStart(query.after);
+                if (startDate) {
+                    dateQuery.push(`${facet}.after=${startDate}`);
+                }
+                const endDate = dateRangeEnd(query.before);
+                if (endDate) {
+                    dateQuery.push(`${facet}.before=${endDate}`);
                 }
                 return dateQuery.join("&");
             } else if (
@@ -165,44 +217,39 @@ export async function getServerSideProps(context) {
         .filter(f => f && f !== "+AND+" && f !== "&").length;
 
     const facetsParam = `&facets=${possibleFacets.join(",")}&${facetQueries}`;
-    const tagsParam = tags.map(x => `&tags=${x}`).join("");
+    const tagsParam = tags.map(x => `&tags=${encodeURIComponent(x)}`).join("");
     const url =
         `${process.env.API_URL}/${apiVersion}/items?api_key=${process.env.API_KEY}` +
         `&exact_field_match=true` +
         `&q=${q}` +
-        `&page=${page}` +
+        `&page=${encodeURIComponent(page)}` +
         `&page_size=${page_size}` +
-        `&sort_order=${sort_order}` +
+        `&sort_order=${encodeURIComponent(sort_order)}` +
         `&sort_by=${sort_by}` +
         facetsParam +
         tagsParam;
 
-    let json;
-    try {
-        const res = await fetch(url, {
-            headers: { "DPLA-INTERNAL-ACCESS": process.env.DPLA_INTERNAL_ACCESS }
-        });
-        if (!res.ok) {
-            console.error(`[Search] API request failed: ${res.status} ${res.statusText}`);
-            // Real upstream outage (rate-limited or server error): surface a
-            // retryable 503 error page so it's visible but honestly labeled.
-            if (res.status === 429 || res.status >= 500) {
-                context.res.statusCode = 503;
-                context.res.setHeader("Retry-After", "10");
-                return { props: { ...emptySearchProps, errorState: true } };
-            }
-            // Client 4xx (usually a 400 from a faceted filter exceeding the API's
-            // 200-char limit): a bad request, not a server failure — render 404,
-            // not 5xx. The old 502 mapping caused sustained false 5xx alarms (#149).
-            return { notFound: true };
-        }
-        json = await res.json();
-    } catch (error) {
-        const safeMsg = (error.message || String(error)).replace(/api_key=[^&\s]*/g, "api_key=[redacted]");
-        console.error("[Search] Unexpected error:", safeMsg);
-        context.res.statusCode = 503;
-        context.res.setHeader("Retry-After", "10");
-        return { props: { ...emptySearchProps, errorState: true } };
+    const res = await safeFetch(url, {
+        headers: { "DPLA-INTERNAL-ACCESS": process.env.DPLA_INTERNAL_ACCESS }
+    });
+    // Real upstream outage (rate-limited or server error): surface a
+    // retryable 503 error page so it's visible but honestly labeled.
+    if (isUpstreamUnavailable(res) || res.status === 429) {
+        const retryAfter = await markUpstreamUnavailable(context.res, res);
+        return { props: { ...emptySearchProps, errorState: true, retryAfter } };
+    }
+    if (!res.ok) {
+        console.error(`[Search] API request failed: ${res.status} ${res.statusText}`);
+        await cancelBodies(res);
+        // Client 4xx (usually a 400 from a faceted filter exceeding the API's
+        // 200-char limit): a bad request, not a server failure — render 404,
+        // not 5xx. The old 502 mapping caused sustained false 5xx alarms (#149).
+        return { notFound: true };
+    }
+    const json = await safeJson(res);
+    if (!json) {
+        const retryAfter = await markUpstreamUnavailable(context.res, res);
+        return { props: { ...emptySearchProps, errorState: true, retryAfter } };
     }
 
     const docs = json.docs ? json.docs.map(result => {
@@ -212,7 +259,7 @@ export async function getServerSideProps(context) {
             id: result.id ? result.id : result.sourceResource["@id"],
             sourceUrl: result.isShownAt,
             provider: result.provider && result.provider.name,
-            dataProvider: result.dataProvider,
+            dataProvider: getDataProviderName(result.dataProvider) ?? null,
             useDefaultImage: !result.object
         });
     }) : [];

@@ -1,5 +1,6 @@
 import React from "react";
 import { SITE_URL } from "constants/site";
+import serializeJsonLd from "lib/serializeJsonLd";
 
 function resolveUrl(url) {
   if (!url) return null;
@@ -31,7 +32,7 @@ function BreadcrumbJsonLd({ breadcrumbs }) {
   return (
     <script
       type="application/ld+json"
-      dangerouslySetInnerHTML={{ __html: JSON.stringify(ld).replace(/</g, "\\u003c") }}
+      dangerouslySetInnerHTML={{ __html: serializeJsonLd(ld) }}
     />
   );
 }

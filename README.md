@@ -28,19 +28,31 @@ While in your local `black-womens-suffrage` folder run `npm run dev`
 
 Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
 
-## Cypress Testing
+## Google Analytics
 
-The `package.json` includes scripts to run the tests in the Cypress Test Runner or in terminal.
+The site reports to a GA4 property. Its `G-` measurement ID is the `GA_TRACKING_ID` value in `.github/workflows/docker-ecr.yml`, passed to the build as `NEXT_PUBLIC_GA_TRACKING_ID`. A build with no ID loads no GA script. To send hits from a local build, set `NEXT_PUBLIC_GA_TRACKING_ID` in `.env.local`.
 
-To open the Cypress Test runner: `npm run cy:open`
+**Page views.** The `config` call on load sends the first page view. After that, `lib/gtag.js` sends one `page_view` event per client-side navigation. GA4's Enhanced Measurement can also send a page view on every history change. Turn that off in the property (Admin → Data streams → Enhanced measurement → "Page changes based on browser history events"), or each navigation counts twice.
 
-To run all tests in terminal: `npm run cy:run`
+**Events.** `lib/buildGaEvent.js` builds item events and `lib/gtag.js` sends them.
+
+| Event | Fired from |
+|---|---|
+| `item_view` | Item page load |
+| `click_through` | Click on an item's link to the partner site (item page, search results) |
+
+Each event carries `dpla_id`, `item_title`, `partner`, `contributor` and `collection`, cut to GA4's 100-character limit. GA4 shows a parameter in reports only after it is registered as an event-scoped custom dimension (Admin → Custom definitions).
+
+## Testing
+
+To run the unit tests: `npm test`
+
+To run the linter: `npm run lint`
 
 ## Technologies Used
 
 [React](https://reactjs.org/)
 [Next](https://nextjs.org/)
-[Cypress](https://www.cypress.io/)
 [Sass](https://sass-lang.com/)
 
 ## Credits

@@ -1,4 +1,5 @@
 import * as Sentry from "@sentry/nextjs";
+import { filterClientEvent } from "./lib/sentryClientFilters";
 
 // Inert under the pages router, and exported anyway to silence the SDK's
 // per-build ACTION REQUIRED. Preferred over the SDK's suppress flag because
@@ -18,4 +19,7 @@ Sentry.init({
   environment: process.env.NODE_ENV === "production" ? "bws" : "development",
   tracesSampleRate: 1,
   debug: false,
+  // Drops errors from injected third-party scripts
+  // Rules and reasons live in lib/sentryClientFilters.js
+  beforeSend: filterClientEvent,
 });

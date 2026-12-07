@@ -16,12 +16,13 @@ const BWS_CSP = [
   "form-action 'self'",
   "default-src 'self'",
   "script-src 'self' 'unsafe-inline' https://www.googletagmanager.com",
-  "img-src 'self' http: https: data:",
+  "img-src 'self' http: https: data: blob:",
   // Sentry ingest is regional: the host is <org>.ingest.us.sentry.io, which
   // does NOT match `*.ingest.sentry.io` -- a CSP wildcard needs the host to
   // end in the literal remainder, and `.us` sits in between. That typo
   // silently blocked every browser event. Keep the `.us` segment.
-  "connect-src 'self' https://www.google-analytics.com https://analytics.google.com https://www.googletagmanager.com https://*.ingest.us.sentry.io",
+  // GA4 posts hits to regional hosts such as region1.google-analytics.com.
+  "connect-src 'self' https://*.google-analytics.com https://analytics.google.com https://*.analytics.google.com https://*.googletagmanager.com https://*.ingest.us.sentry.io",
   "style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com",
   "font-src 'self'",
   "media-src 'self' https://*.dp.la",

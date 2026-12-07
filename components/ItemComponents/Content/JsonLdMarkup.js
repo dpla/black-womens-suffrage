@@ -1,6 +1,7 @@
 import React from "react";
 
 import { joinIfArray } from "lib";
+import serializeJsonLd from "lib/serializeJsonLd";
 
 /**
   * @param item, DPLA Item
@@ -25,7 +26,8 @@ const JsonLdMarkup = ({ item, url }) => {
     * @return String, date range in ISO 8601 format
    */
   function dateRange(begin, end) {
-    return `${begin}/${end}`;
+    if (begin && end) return `${begin}/${end}`;
+    return begin || end || null;
   }
 
   /**
@@ -102,7 +104,7 @@ const JsonLdMarkup = ({ item, url }) => {
         case "sound":
           return "ListenAction";
         default:
-          return "CosumeAction";
+          return "ConsumeAction";
       }
     };
     return { "@type": action(), target: item.sourceUrl };
@@ -159,9 +161,11 @@ const JsonLdMarkup = ({ item, url }) => {
     */
   const date = () => {
     const all = definedAndFlattened([item.date]);
-    return all.map(x => {
-      return dateRange(x.begin, x.end);
-    });
+    return all
+      .map(x => {
+        return dateRange(x.begin, x.end);
+      })
+      .filter(Boolean);
   };
 
   /**
@@ -185,15 +189,21 @@ const JsonLdMarkup = ({ item, url }) => {
   const spatial = () => {
     const all = definedAndFlattened([item.spatial]);
     return all.map(x => {
-      var lat = null;
-      var lon = null;
-      let coordinates = joinIfArray(x.coordinates);
-      if (coordinates !== undefined) {
-        // Optional chaining because a coordinates string with no comma leaves
-        // lonStr undefined; the previous split(",")[1].trim() threw on those.
-        const [latStr, lonStr] = coordinates.split(",");
-        lat = Number(latStr?.trim());
-        lon = Number(lonStr?.trim());
+      let lat = null;
+      let lon = null;
+      const coordinates = joinIfArray(x.coordinates);
+      if (typeof coordinates === "string") {
+        const [latStr, lonStr, ...rest] = coordinates
+          .split(",")
+          .map(value => value.trim());
+        if (latStr && lonStr && rest.length === 0) {
+          const parsedLat = Number(latStr);
+          const parsedLon = Number(lonStr);
+          if (Number.isFinite(parsedLat) && Number.isFinite(parsedLon)) {
+            lat = parsedLat;
+            lon = parsedLon;
+          }
+        }
       }
       return {
         "@type": "Place",
@@ -233,9 +243,11 @@ const JsonLdMarkup = ({ item, url }) => {
     */
   const temporal = () => {
     const all = definedAndFlattened([item.temporal]);
-    return all.map(x => {
-      return dateRange(x.begin, x.end);
-    });
+    return all
+      .map(x => {
+        return dateRange(x.begin, x.end);
+      })
+      .filter(Boolean);
   };
 
   /**
@@ -271,7 +283,7 @@ const JsonLdMarkup = ({ item, url }) => {
   return (
     <script
       type="application/ld+json"
-      dangerouslySetInnerHTML={{ __html: JSON.stringify(JsonLd) }}
+      dangerouslySetInnerHTML={{ __html: serializeJsonLd(JsonLd) }}
     />
   );
 };

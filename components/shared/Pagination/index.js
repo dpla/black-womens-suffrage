@@ -1,11 +1,26 @@
 import React from "react";
 import Link from "next/link";
 
-import Chevron from "static/icon/search/icon-search-dropdown.svg";
-
 import { addCommasToNumber } from "lib";
 
 import css from "./Pagination.module.scss";
+
+const Chevron = ({ className }) =>
+  <svg
+    className={className}
+    width="10"
+    height="7"
+    viewBox="0 0 10 7"
+    aria-hidden="true"
+  >
+    <polyline
+      points="9 1 5 5 1 1"
+      fill="none"
+      stroke="#8B2D9B"
+      strokeWidth="2"
+      strokeLinecap="round"
+    />
+  </svg>;
 
 /**
   * @param current, current page number
