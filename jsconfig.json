@@ -1,0 +1,11 @@
+{
+  "compilerOptions": {
+    "baseUrl": ".",
+    "paths": {
+      "lib/*": ["./lib/*"],
+      "shared/*": ["./components/shared/*"],
+      "constants/*": ["./constants/*"],
+      "components/*": ["./components/*"]
+    }
+  }
+}
