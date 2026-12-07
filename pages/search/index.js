@@ -129,13 +129,14 @@ export async function getServerSideProps(context) {
     }
 
     let rawQ = (Array.isArray(query.q) ? query.q[0] : query.q) || "";
+    // Truncate before balance check
+    rawQ = rawQ.substring(0, MAX_QUERY_LENGTH).replace(/[\uD800-\uDBFF]$/, "");
     // The API rejects unbalanced quotes and brackets, and unescaped slashes
     // and colons.
     if (!isBalanced(rawQ)) {
         rawQ = rawQ.replace(/['"\[\](){}]/g, "");
     }
-    rawQ = rawQ.replace(/[\/:]/g, "").trim().substring(0, MAX_QUERY_LENGTH);
-    rawQ = rawQ.replace(/[\uD800-\uDBFF]$/, "").replace(/\\+$/, "");
+    rawQ = rawQ.replace(/[\/:]/g, "").trim().replace(/\\+$/, "");
     const normalizedQ = rawQ || null;
     const sort_order = query.sort_order || "";
 
