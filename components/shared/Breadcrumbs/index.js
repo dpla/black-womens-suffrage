@@ -11,24 +11,21 @@ const Breadcrumbs = ({ breadcrumbs }) => (
         return (
           <div className={css.breadcrumbLinkWrapper} key={`${idx}`}>
             <Link href={breadcrumb.url}>
-              <ReactMarkdown
-                  className={`${css.breadcrumbLink}`}
-                  source={breadcrumb.title}
-                  allowedTypes={["emphasis", "text"]}
-                  unwrapDisallowed
-                />
+              <div className={css.breadcrumbLink}>
+                <ReactMarkdown allowedElements={["em"]} unwrapDisallowed>
+                  {breadcrumb.title}
+                </ReactMarkdown>
+              </div>
             </Link>
           </div>
         );
       } else {
         return (
-          <ReactMarkdown
-            className={css.activeBreadcrumb}
-            source={breadcrumb.title}
-            allowedTypes={["emphasis", "text"]}
-            unwrapDisallowed
-            key={`${idx}`}
-          />
+          <div className={css.activeBreadcrumb} key={`${idx}`}>
+            <ReactMarkdown allowedElements={["em"]} unwrapDisallowed>
+              {breadcrumb.title}
+            </ReactMarkdown>
+          </div>
         );
       }
     })}
