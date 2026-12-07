@@ -43,19 +43,16 @@ The site reports to a GA4 property. Its `G-` measurement ID is the `GA_TRACKING_
 
 Each event carries `dpla_id`, `item_title`, `partner`, `contributor` and `collection`, cut to GA4's 100-character limit. GA4 shows a parameter in reports only after it is registered as an event-scoped custom dimension (Admin → Custom definitions).
 
-## Cypress Testing
+## Testing
 
-The `package.json` includes scripts to run the tests in the Cypress Test Runner or in terminal.
+To run the unit tests: `npm test`
 
-To open the Cypress Test runner: `npm run cy:open`
-
-To run all tests in terminal: `npm run cy:run`
+To run the linter: `npm run lint`
 
 ## Technologies Used
 
 [React](https://reactjs.org/)
 [Next](https://nextjs.org/)
-[Cypress](https://www.cypress.io/)
 [Sass](https://sass-lang.com/)
 
 ## Credits

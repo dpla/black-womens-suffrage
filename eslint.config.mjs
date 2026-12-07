@@ -11,7 +11,6 @@ export default [
       "public/static/pdf-js/**", // vendored pdf.js build, not ours to fix
       ".next/**",
       "node_modules/**",
-      "snapshots.js", // generated Cypress snapshot fixtures
       // Raw JSON that happens to carry a .js extension. Never imported as a
       // module -- pages/api/dpla/pdf/[collectionId]/[pdfId].js reads these with
       // fs.readFileSync + JSON.parse at runtime. Linting them as JavaScript is
