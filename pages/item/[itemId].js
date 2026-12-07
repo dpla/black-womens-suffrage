@@ -70,7 +70,9 @@ const ItemDetail = ({url, item, pageDescription, errorState, retryAfter}) => {
       <MaintainerBanner />
 
       <div className={`container ${css.contentWrapper}`}>
-         <Content item={item} url={url} />
+         {/* Keyed so prev/next navigation remounts it:
+             sends item_view and re-checks the image for each item. */}
+         <Content key={item.id} item={item} url={url} />
          <div className={css.faveAndCiteButtons}>
            <div className={css.metadataLinks}>
              <h2>Metadata</h2>
