@@ -37,14 +37,14 @@
   padding: 10px 13px 10px 11px;
   text-align: left;
   width: 100%;
+}
 
-  & h3 {
-    flex-grow: 1;
-    font-size: 1.25rem;
-    font-weight: 900;
-    color: $blueGem;
-    font-family: $libre;
-  }
+.itemTitle {
+  flex-grow: 1;
+  font-size: 1.25rem;
+  font-weight: 900;
+  color: $blueGem;
+  font-family: $libre;
 }
 
 .inactive:last-of-type .itemHeader {

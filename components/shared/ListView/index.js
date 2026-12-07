@@ -95,7 +95,7 @@ const ListView = ({ items, route, viewMode }) => (
             </a>
             {item.dataProvider &&
               <span className={`${css.itemProvider}`}>
-                &nbsp; in {item.dataProvider.name}
+                &nbsp; in {item.dataProvider}
               </span>}
           </div>
         </li>

@@ -61,22 +61,25 @@ class Accordion extends React.Component {
               key={item.id}
               className={item.active ? css.active : css.inactive}
             >
-                <button
-                  className={css.itemHeader}
-                  aria-controls={panelId}
-                  aria-expanded={item.active}
-                  onClick={() => this.onClickItem(item.id)}
-                >
-                  <h3>{item.name}</h3>
-                  {item.active &&
-                    <img
-                      src={subtractIcon}
-                      alt=""
-                      className={css.subtractIcon}
-                    />}
-                  {!item.active &&
-                    <img src={addIcon} alt="" className={css.addIcon} />}
-                </button>
+                <h3>
+                  <button
+                    type="button"
+                    className={css.itemHeader}
+                    aria-controls={panelId}
+                    aria-expanded={item.active}
+                    onClick={() => this.onClickItem(item.id)}
+                  >
+                    <span className={css.itemTitle}>{item.name}</span>
+                    {item.active &&
+                      <img
+                        src={subtractIcon}
+                        alt=""
+                        className={css.subtractIcon}
+                      />}
+                    {!item.active &&
+                      <img src={addIcon} alt="" className={css.addIcon} />}
+                  </button>
+                </h3>
                 {item.type === "term" &&
                   <ul id={panelId} className={css.subitems}>
                     {item.subitems.map(subitem =>

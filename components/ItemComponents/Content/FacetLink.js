@@ -1,13 +1,25 @@
 import React from "react";
 import Link from "next/link";
 
-const FacetLink = ({ facet, value, facetLabel }) =>
-  <Link
-    href={{ pathname: "/search", query: { [facet]: `"${value}"` } }}
-    className="link"
-    title={`Find more items with ${facetLabel || facet} "${value}"`}
-  >
-    {value}
-  </Link>;
+import { isValidFacetQuery } from "lib";
+
+const FacetLink = ({ facet, value, facetLabel }) => {
+  const facetQuery = `"${value}"`;
+
+  // The API rejects a search whose filter is out of bounds.
+  if (!isValidFacetQuery(facetQuery)) {
+    return value;
+  }
+
+  return (
+    <Link
+      href={{ pathname: "/search", query: { [facet]: facetQuery } }}
+      className="link"
+      title={`Find more items with ${facetLabel || facet} "${value}"`}
+    >
+      {value}
+    </Link>
+  );
+};
 
 export default FacetLink;

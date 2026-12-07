@@ -11,7 +11,12 @@ import BWSHead from "components/BWSHead";
 import MaintainerBanner from "components/shared/MaintainerBanner";
 
 import {
+    dateRangeStart,
+    dateRangeEnd,
+    getDataProviderName,
     getItemThumbnail,
+    isBalanced,
+    isDateRangeReversed,
     splitAndURIEncodeFacet,
 } from "lib";
 
@@ -28,6 +33,9 @@ import {
 } from "constants/site";
 
 const apiVersion = process.env.API_VERSION || "v2";
+
+// The API rejects longer queries.
+const MAX_QUERY_LENGTH = 200;
 
 const Search = ({ results, numberOfActiveFacets, pageCount, currentPage, pageSize, query, errorState }) => {
     const router = useRouter();
@@ -89,8 +97,38 @@ const Search = ({ results, numberOfActiveFacets, pageCount, currentPage, pageSiz
 
 export async function getServerSideProps(context) {
     const query = context.query;
-    const rawQ = Array.isArray(query.q) ? query.q[0] : query.q;
-    const normalizedQ = rawQ?.trim() || null;
+
+    // Redirect URLs where &amp; was used as a param separator instead of &,
+    // which leaves keys like "amp;page".
+    if (Object.keys(query).some(k => k.startsWith("amp;"))) {
+        const cleaned = {};
+        for (const [key, val] of Object.entries(query)) {
+            if (key.startsWith("amp;")) {
+                const cleanKey = key.replace(/^(amp;)+/, "");
+                if (!(cleanKey in cleaned)) cleaned[cleanKey] = val;
+            } else {
+                cleaned[key] = val; // non-amp keys win over amp-prefixed ones
+            }
+        }
+        const params = new URLSearchParams();
+        for (const [key, val] of Object.entries(cleaned)) {
+            if (Array.isArray(val)) {
+                val.forEach(v => params.append(key, v));
+            } else {
+                params.set(key, val);
+            }
+        }
+        return { redirect: { destination: `/search?${params.toString()}`, permanent: false } };
+    }
+
+    let rawQ = (Array.isArray(query.q) ? query.q[0] : query.q) || "";
+    // The API rejects unbalanced quotes and brackets, and unescaped slashes
+    // and colons.
+    if (!isBalanced(rawQ)) {
+        rawQ = rawQ.replace(/['"\[\](){}]/g, "");
+    }
+    rawQ = rawQ.replace(/[\/:]/g, "");
+    const normalizedQ = rawQ.trim().substring(0, MAX_QUERY_LENGTH) || null;
     const sort_order = query.sort_order || "";
 
     const q = normalizedQ
@@ -111,12 +149,18 @@ export async function getServerSideProps(context) {
             if (facet.indexOf("sourceResource.date") !== -1 && !hasDates) {
                 hasDates = true;
                 facet = facet.replace(".begin", "").replace(".end", "");
-                let dateQuery = [];
-                if (query.after && !isNaN(Number(query.after))) {
-                    dateQuery.push(`${facet}.after=${Number(query.after)}-01-01`);
+                // Ignore a range that starts after it ends
+                if (isDateRangeReversed(query.after, query.before)) {
+                    return "";
                 }
-                if (query.before && !isNaN(Number(query.before))) {
-                    dateQuery.push(`${facet}.before=${Number(query.before)}-12-31`);
+                let dateQuery = [];
+                const startDate = dateRangeStart(query.after);
+                if (startDate) {
+                    dateQuery.push(`${facet}.after=${startDate}`);
+                }
+                const endDate = dateRangeEnd(query.before);
+                if (endDate) {
+                    dateQuery.push(`${facet}.before=${endDate}`);
                 }
                 return dateQuery.join("&");
             } else if (
@@ -212,7 +256,7 @@ export async function getServerSideProps(context) {
             id: result.id ? result.id : result.sourceResource["@id"],
             sourceUrl: result.isShownAt,
             provider: result.provider && result.provider.name,
-            dataProvider: result.dataProvider,
+            dataProvider: getDataProviderName(result.dataProvider) ?? null,
             useDefaultImage: !result.object
         });
     }) : [];

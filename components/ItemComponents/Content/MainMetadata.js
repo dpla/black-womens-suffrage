@@ -105,7 +105,7 @@ class MainMetadata extends React.Component {
               }
 
               <div className={css.search__item_intro}>
-                <p className={css.item__intro_title}>{item.title}</p>
+                <p className={css.item__intro_title}>{joinIfArray(item.title, ", ")}</p>
                 <p className={css.item__intro_date}>{item.date.displayDate}</p>
                 <p className={css.item__intro_creator}>{joinIfArray(item.creator, ", ")}</p>
                 
@@ -138,7 +138,7 @@ class MainMetadata extends React.Component {
                 Title:
               </dt>
               <dd className={[css.value, css.mainMetadataText].join(" ")}>
-                {item.title}
+                {joinIfArray(item.title, ", ")}
               </dd>
             </div>}
 

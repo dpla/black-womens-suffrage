@@ -3,8 +3,9 @@ import MainLayout from "components/MainLayout"
 import HomePage from "components/HomePage"
 import BWSHead from "components/BWSHead";
 import { SITE_URL } from "constants/site";
+import serializeJsonLd from "lib/serializeJsonLd";
 
-const WEBSITE_JSON_LD = JSON.stringify({
+const WEBSITE_JSON_LD = serializeJsonLd({
   "@context": "https://schema.org",
   "@type": "WebSite",
   url: SITE_URL,
@@ -16,7 +17,7 @@ const WEBSITE_JSON_LD = JSON.stringify({
     },
     "query-input": "required name=search_term_string",
   },
-}).replace(/</g, "\\u003c");
+});
 
 const Home = () => {
   return (

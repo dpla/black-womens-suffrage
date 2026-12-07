@@ -9,15 +9,17 @@ import Content from "components/ItemComponents/Content";
 import MaintainerBanner from "components/shared/MaintainerBanner";
 
 import {
-  getCurrentFullUrl,
+  getDataProviderName,
   joinIfArray,
   getItemThumbnail,
+  truncateString,
 } from "lib";
 import { DPLA_ITEM_ID_REGEX } from "constants/items";
+import { SITE_URL } from "constants/site";
 
 import css from "components/ItemComponents/itemComponent.module.scss";
 
-const ItemDetail = ({url, item, errorState}) => {
+const ItemDetail = ({url, item, pageDescription, errorState}) => {
   if (errorState || !item) {
     return (
       <MainLayout>
@@ -35,8 +37,8 @@ const ItemDetail = ({url, item, errorState}) => {
   return (
     <MainLayout>
       <BWSHead
-        pageTitle={`${item.title} | DPLA`}
-        pageDescription={item.description}
+        pageTitle={`${joinIfArray(item.title, ", ")} | DPLA`}
+        pageDescription={pageDescription}
         pageImage={item.thumbnailUrl}
         canonicalUrl={url}
       />
@@ -78,7 +80,7 @@ export async function getServerSideProps(context) {
   if (typeof itemId !== "string" || !DPLA_ITEM_ID_REGEX.test(itemId)) {
     return { notFound: true };
   }
-  const url = getCurrentFullUrl(context.req);
+  const url = `${SITE_URL}/item/${itemId}`;
   try {
     const apiVersion = process.env.API_VERSION || "v2";
     const apiRes = await fetch(
@@ -114,12 +116,15 @@ export async function getServerSideProps(context) {
         })
       : doc.sourceResource.language) || "";
     const { originalRecord, ...strippedDoc } = doc;
+    const descriptionText = joinIfArray(doc.sourceResource.description, " ");
+    const pageDescription = truncateString(descriptionText, 155) || null;
     return { props : {
       url,
+      pageDescription,
       item: Object.assign({}, doc.sourceResource, {
         id: doc.id,
         thumbnailUrl,
-        contributor: doc.dataProvider?.name ?? "",
+        contributor: getDataProviderName(doc.dataProvider) ?? "",
         intermediateProvider: doc.intermediateProvider ? doc.intermediateProvider : "",
         date: date ? date : "",
         language: language ? language : "",
