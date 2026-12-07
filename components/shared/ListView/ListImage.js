@@ -54,6 +54,7 @@ class ListImage extends React.Component {
             className={`${css.listItemImageLink} internalItemLink`}
             title={title}
             aria-hidden={true}
+            tabIndex={-1}
             onClick={onItemClick}
             onAuxClick={onItemClick}
           >

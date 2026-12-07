@@ -216,14 +216,14 @@ export async function getServerSideProps(context) {
         .filter(f => f && f !== "+AND+" && f !== "&").length;
 
     const facetsParam = `&facets=${possibleFacets.join(",")}&${facetQueries}`;
-    const tagsParam = tags.map(x => `&tags=${x}`).join("");
+    const tagsParam = tags.map(x => `&tags=${encodeURIComponent(x)}`).join("");
     const url =
         `${process.env.API_URL}/${apiVersion}/items?api_key=${process.env.API_KEY}` +
         `&exact_field_match=true` +
         `&q=${q}` +
-        `&page=${page}` +
+        `&page=${encodeURIComponent(page)}` +
         `&page_size=${page_size}` +
-        `&sort_order=${sort_order}` +
+        `&sort_order=${encodeURIComponent(sort_order)}` +
         `&sort_by=${sort_by}` +
         facetsParam +
         tagsParam;

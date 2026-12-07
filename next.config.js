@@ -16,7 +16,7 @@ const BWS_CSP = [
   "form-action 'self'",
   "default-src 'self'",
   "script-src 'self' 'unsafe-inline' https://www.googletagmanager.com",
-  "img-src 'self' http: https: data:",
+  "img-src 'self' http: https: data: blob:",
   // Sentry ingest is regional: the host is <org>.ingest.us.sentry.io, which
   // does NOT match `*.ingest.sentry.io` -- a CSP wildcard needs the host to
   // end in the literal remainder, and `.us` sits in between. That typo
