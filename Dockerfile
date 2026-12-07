@@ -1,5 +1,5 @@
 
-FROM node:22-alpine
+FROM node:24-alpine
 WORKDIR /opt/black-womens-suffrage
 COPY . /opt/black-womens-suffrage
 RUN npm install
