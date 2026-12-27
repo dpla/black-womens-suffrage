@@ -1,5 +1,6 @@
 import fs from "fs";
-import { Readable, pipeline } from "stream";
+import { Readable } from "stream";
+import { pipeline } from "stream/promises";
 
 const pdfSender = async (req, res) => {
     const { query: {collectionId, pdfId}} = req;
@@ -24,43 +25,48 @@ const pdfSender = async (req, res) => {
     const item = json[pdfId];
     const url = new URL(item.href);
     url.protocol = "http";
-    let pdf;
+    const controller = new AbortController();
+    const onClose = () => {
+        if (!res.writableFinished) controller.abort();
+    };
+    res.once("close", onClose);
     try {
-        pdf = await fetch(url.toString(), { signal: AbortSignal.timeout(30000) });
-    } catch (err) {
-        console.error("[PDF] Fetch error:", err);
-        res.statusCode = 502;
-        res.end("Failed to fetch PDF.");
-        return;
-    }
-    if (!pdf.ok) {
-        console.error("[PDF] Upstream error:", pdf.status, pdf.statusText);
-        res.statusCode = 502;
-        res.end("Failed to fetch PDF.");
-        return;
-    }
-    if (!pdf.body) {
-        res.statusCode = 502;
-        res.end("Failed to fetch PDF.");
-        return;
-    }
-    const contentLength = pdf.headers.get("content-length");
-    if (contentLength) {
-        res.setHeader("Content-Length", contentLength);
-    }
-    res.setHeader("Content-Type", "application/pdf");
-    pipeline(Readable.fromWeb(pdf.body), res, (err) => {
-        if (err) {
-            console.error("[PDF] Stream error:", err);
-            if (!res.headersSent) {
-                res.statusCode = 502;
-                res.end("Stream error");
-            } else {
-                res.destroy(err);
-            }
+        // Bound the wait for headers without cutting off a large download.
+        const timeout = setTimeout(() => controller.abort(), 30000);
+        let pdf;
+        try {
+            pdf = await fetch(url.toString(), { signal: controller.signal });
+        } finally {
+            clearTimeout(timeout);
         }
-    });
+        if (res.destroyed) return;
+        if (!pdf.ok || !pdf.body) {
+            controller.abort();
+            console.error("[PDF] Upstream error:", pdf.status, pdf.statusText);
+            res.statusCode = 502;
+            res.end("Failed to fetch PDF.");
+            return;
+        }
 
-}
+        const contentLength = pdf.headers.get("content-length");
+        if (contentLength) res.setHeader("Content-Length", contentLength);
+        res.setHeader("Content-Type", "application/pdf");
+        await pipeline(Readable.fromWeb(pdf.body), res);
+    } catch (err) {
+        // A disconnected client or a failed pipeline may already have closed res.
+        if (res.destroyed || res.writableEnded) return;
+        console.error("[PDF] Proxy error:", err);
+        if (res.headersSent) {
+            res.destroy();
+            return;
+        }
+        res.removeHeader("Content-Length");
+        res.removeHeader("Content-Type");
+        res.statusCode = 502;
+        res.end("Failed to fetch PDF.");
+    } finally {
+        res.off("close", onClose);
+    }
+};
 
 export default pdfSender;
