@@ -13,6 +13,10 @@ function TimelinePage({ timeId }) {
 
   const router = useRouter();
 
+  if (!timeId || !timelineOptions.includes(timeId)) {
+    return null;
+  }
+
   const templateName = timeId == "Sources" ? "TimelineSources" :
       "Year" + timeId.replace("-", "to")
 
